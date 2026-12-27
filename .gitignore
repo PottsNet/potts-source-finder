@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.*
+*.log
+*.sql
+*.ged
+*.sqlite*
+*.pem
+*.key
+*.bak
+*.zip
+/cache/
