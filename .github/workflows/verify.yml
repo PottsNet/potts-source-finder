@@ -1,0 +1,69 @@
+name: Verify Source Finder and build installation ZIP
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        webtrees: ['2.2.7', '2.2.8']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          extensions: mbstring, dom
+      - name: PHP and synthetic privacy/link regressions
+        run: |
+          set -euo pipefail
+          php -l module.php
+          php -l tests/source-finder-regression.php
+          php tests/source-finder-regression.php
+      - name: Load module against official webtrees distribution
+        env:
+          WEBTREES_VERSION: ${{ matrix.webtrees }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "https://github.com/fisharebest/webtrees/releases/download/$WEBTREES_VERSION/webtrees-$WEBTREES_VERSION.zip" -o "$RUNNER_TEMP/webtrees.zip"
+          unzip -q "$RUNNER_TEMP/webtrees.zip" -d "$RUNNER_TEMP/webtrees-release"
+          php -r 'require getenv("RUNNER_TEMP") . "/webtrees-release/webtrees/vendor/autoload.php"; $module = require "module.php"; if (!$module instanceof \Fisharebest\Webtrees\Module\ModuleCustomInterface || !$module instanceof \Fisharebest\Webtrees\Module\ModuleTabInterface || $module->customModuleVersion() !== "0.1.0-beta.3") { throw new \RuntimeException("Unexpected module class or version"); } echo "Loaded Source Finder against webtrees " . getenv("WEBTREES_VERSION") . PHP_EOL;'
+      - name: Build and validate installation ZIP
+        if: matrix.webtrees == '2.2.8'
+        run: |
+          set -euo pipefail
+          version=0.1.0-beta.3
+          mkdir -p dist/potts_source_finder
+          cp module.php composer.json LICENSE README.md CHANGELOG.md RELEASE_NOTES.md dist/potts_source_finder/
+          printf '%s\n' "$version" > dist/potts_source_finder/latest-version.txt
+          archive="potts-source-finder-$version.zip"
+          find dist/potts_source_finder -exec touch -t 200001010000 {} +
+          (cd dist && TZ=UTC zip -Xqr "$archive" potts_source_finder && sha256sum "$archive" > "$archive.sha256" && sha256sum -c "$archive.sha256")
+          python3 - "$archive" "$version" <<'PY'
+          import json, pathlib, sys, zipfile
+          archive, version = sys.argv[1:]
+          root = "potts_source_finder/"
+          expected = {root + name for name in ("module.php", "composer.json", "LICENSE", "README.md", "CHANGELOG.md", "RELEASE_NOTES.md", "latest-version.txt")}
+          with zipfile.ZipFile("dist/" + archive) as z:
+              assert z.testzip() is None
+              assert {n for n in z.namelist() if not n.endswith("/")} == expected
+              assert z.read(root + "module.php") == pathlib.Path("module.php").read_bytes()
+              assert z.read(root + "composer.json") == pathlib.Path("composer.json").read_bytes()
+              assert json.loads(z.read(root + "composer.json"))["type"] == "webtrees-module"
+              assert z.read(root + "latest-version.txt").decode().strip() == version
+          PY
+      - uses: actions/upload-artifact@v4
+        if: matrix.webtrees == '2.2.8'
+        with:
+          name: source-finder-installation-package
+          path: |
+            dist/*.zip
+            dist/*.zip.sha256
+          if-no-files-found: error
