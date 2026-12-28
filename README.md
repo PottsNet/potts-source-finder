@@ -32,6 +32,8 @@ Some websites do not support stable pre-filled search URLs. For those sites, the
 
 ## Notes
 
+The module generates searches only from records, names and facts visible to the current viewer, excluding pending deletions. Opening an external link sends the displayed search terms to that provider; review them before proceeding, especially for living people. No search is executed automatically.
+
 Search links are research aids only. They do not prove that a record exists. Always inspect the source, record details and citation quality before adding evidence to a family tree.
 
 ## Compatibility
