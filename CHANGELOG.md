@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-beta.3
+
+Privacy and installation readiness beta.
+
+- Restrict research links to records, names and events visible to the current viewer; exclude pending deletions and hidden family records.
+- Use visible event values rather than hidden note text to identify military research suggestions.
+- Explain that opening a search link sends its displayed terms to the external provider.
+- Add synthetic privacy and encoded-link regression checks, official webtrees 2.2.7/2.2.8 module smoke tests and a validated installation ZIP including composer.json.
+
 ## 0.1.0-beta.2
 
 Search quality improvement beta.
