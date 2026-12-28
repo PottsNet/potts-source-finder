@@ -25,7 +25,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleCustomTrait;
     use ModuleTabTrait;
 
-    private const VERSION = '0.1.0-beta.2';
+    private const VERSION = '0.1.0-beta.3';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts-source-finder/main/latest-version.txt';
 
     /** @var array<string> */
@@ -102,7 +102,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     public function hasTabContent(Individual $individual): bool
     {
-        return true;
+        return $individual->canShow() && $individual->canShowName();
     }
 
     public function supportedFacts(): Collection
@@ -112,7 +112,17 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     public function getTabContent(Individual $individual): string
     {
+        // The module builds outbound search URLs; never derive them from a
+        // record or name that the current viewer is not permitted to see.
+        if (!$this->hasTabContent($individual)) {
+            return '';
+        }
+
         $name = $this->individualNameParts($individual);
+        if ($name['full'] === '') {
+            return '<div class="alert alert-info">' . $this->escape(I18N::translate('No visible name is available for this individual.')) . '</div>';
+        }
+
         $events = $this->researchEvents($individual);
         $general = $this->generalSuggestions($name, $events);
 
@@ -120,7 +130,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         $html .= '<div class="psf-wrap">';
         $html .= '<div class="psf-intro">';
         $html .= '<h3>' . $this->escape(I18N::translate('Source finder')) . '</h3>';
-        $html .= '<p>' . $this->escape(I18N::translate('These links launch targeted searches or open the right search page using the person, event, date and place details available in this tree. They are research shortcuts, not proof that a record exists.')) . '</p>';
+        $html .= '<p>' . $this->escape(I18N::translate('These links launch targeted searches or open the right search page using the person, event, date and place details available in this tree. Review the search terms before opening a link: the external site receives them. These are research shortcuts, not proof that a record exists.')) . '</p>';
         $html .= '</div>';
 
         $html .= $this->renderSuggestionsCard(
@@ -166,24 +176,32 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
      */
     private function individualNameParts(Individual $individual): array
     {
-        $gedcom = $individual->gedcom();
-        $full = trim(strip_tags($individual->fullName()));
+        $full = '';
         $given = '';
         $surname = '';
 
-        if (preg_match('/^1\s+NAME\s+(.+)$/m', $gedcom, $match) === 1) {
-            $raw = trim($match[1]);
+        // facts() applies both record and fact privacy. In particular, do not
+        // use raw Individual::gedcom() or an unfiltered first NAME record.
+        foreach ($individual->facts(['NAME'], false, null, true) as $fact) {
+            if (!$fact instanceof Fact || !$fact->canShow() || $fact->isPendingDeletion()) {
+                continue;
+            }
+
+            $raw = trim($fact->value());
+            if ($raw === '') {
+                continue;
+            }
+
+            $full = $this->normaliseWhitespace(str_replace(['/', '*'], [' ', ''], $raw));
+            if ($full === '') {
+                continue;
+            }
 
             if (preg_match('/^(.*?)\s*\/(.*?)\//', $raw, $name_match) === 1) {
-                $given = trim(str_replace(['/', '*'], '', $name_match[1]));
-                $surname = trim(str_replace(['/', '*'], '', $name_match[2]));
-            } else {
-                $full = trim(str_replace(['/', '*'], '', $raw));
+                $given = trim(str_replace('*', '', $name_match[1]));
+                $surname = trim(str_replace('*', '', $name_match[2]));
             }
-        }
-
-        if ($full === '') {
-            $full = trim($given . ' ' . $surname);
+            break;
         }
 
         if ($given === '' || $surname === '') {
@@ -204,17 +222,21 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @return array<int,array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int}>
+     * @return array<int,array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int}>
      */
     private function researchEvents(Individual $individual): array
     {
         $events = [];
         $seen = [];
 
-        $this->appendFacts($events, $seen, $individual->facts());
+        $this->appendFacts($events, $seen, $individual->facts(self::SUPPORTED_EVENT_TAGS, false, null, true));
 
         foreach ($individual->spouseFamilies() as $family) {
-            $this->appendFacts($events, $seen, $family->facts());
+            // SHOW_PRIVATE_RELATIONSHIPS can include hidden family records.
+            // It must never grant access to the events used in search links.
+            if ($family->canShow()) {
+                $this->appendFacts($events, $seen, $family->facts(self::SUPPORTED_EVENT_TAGS, false, null, true));
+            }
         }
 
         usort($events, static function (array $a, array $b): int {
@@ -225,13 +247,13 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array<int,array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int}> $events
+     * @param array<int,array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int}> $events
      * @param array<string,bool> $seen
      */
     private function appendFacts(array &$events, array &$seen, Collection $facts): void
     {
         foreach ($facts as $fact) {
-            if (!$fact instanceof Fact) {
+            if (!$fact instanceof Fact || !$fact->canShow() || $fact->isPendingDeletion()) {
                 continue;
             }
 
@@ -256,7 +278,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 continue;
             }
 
-            $signature = sha1($tag . '|' . $date . '|' . $place . '|' . $gedcom);
+            $signature = sha1($tag . '|' . $date . '|' . $place);
             if (isset($seen[$signature])) {
                 continue;
             }
@@ -270,7 +292,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
                 'date' => $date,
                 'place' => $place,
                 'year' => $year,
-                'gedcom' => $gedcom,
+                'military' => stripos($fact->value(), 'military') !== false,
                 'sort' => $this->eventSort($tag, $year),
             ];
         }
@@ -334,7 +356,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     /**
      * @param array{full:string,given:string,surname:string} $name
-     * @param array<int,array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int}> $events
+     * @param array<int,array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int}> $events
      * @return array<int,array{provider:string,type:string,url:string,terms:string,note:string}>
      */
     private function generalSuggestions(array $name, array $events): array
@@ -379,7 +401,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      * @return array<int,array{provider:string,type:string,url:string,terms:string,note:string}>
      */
@@ -412,7 +434,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
             $suggestions[] = $this->direct('US National Archives catalogue', $this->googleUrl('site:catalog.archives.gov ' . $this->catalogueTerms($event, $name)), $this->catalogueTerms($event, $name), I18N::translate('Search United States archival catalogue pages.'));
         }
 
-        if ($event['tag'] === 'MILI' || $event['tag'] === '_MILT' || stripos($event['gedcom'], 'military') !== false) {
+        if ($event['tag'] === 'MILI' || $event['tag'] === '_MILT' || $event['military']) {
             $suggestions = array_merge($suggestions, $this->militarySuggestions($event, $name, $regions, $search_terms));
         }
 
@@ -434,7 +456,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     /**
      * @param array<string,bool> $regions
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      * @return array<int,array{provider:string,type:string,url:string,terms:string,note:string}>
      */
@@ -498,7 +520,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     /**
      * @param array<string,bool> $regions
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      * @return array<int,array{provider:string,type:string,url:string,terms:string,note:string}>
      */
@@ -522,7 +544,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     /**
      * @param array<string,bool> $regions
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @return array<int,array{provider:string,type:string,url:string,terms:string,note:string}>
      */
     private function probateSuggestions(array $event, array $regions, string $terms, array $name): array
@@ -560,7 +582,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function bdmTerms(string $kind, array $event, array $name): string
@@ -577,7 +599,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function eventTerms(array $event, array $name): string
@@ -593,7 +615,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function eventSearchTerms(array $event, array $name): string
@@ -610,7 +632,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function broadFallbackTerms(array $event, array $name): string
@@ -627,7 +649,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function troveTerms(array $event, array $name): string
@@ -651,7 +673,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function newspaperEventTerms(array $event, array $name): string
@@ -668,7 +690,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function catalogueTerms(array $event, array $name): string
@@ -681,7 +703,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function deathSearchTerms(array $event, array $name): string
@@ -694,7 +716,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     }
 
     /**
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      * @param array{full:string,given:string,surname:string} $name
      */
     private function structuredFamilySearchTerms(array $event, array $name): string
@@ -1037,7 +1059,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
 
     /**
      * @param array{full:string,given:string,surname:string} $name
-     * @param array{tag:string,label:string,date:string,place:string,year:string,gedcom:string,sort:int} $event
+     * @param array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int} $event
      */
     private function familySearchEventUrl(array $name, array $event): string
     {
