@@ -1,17 +1,10 @@
-# Potts Source Finder 0.1.0-beta.2
+# Potts Source Finder 0.1.0-beta.3
 
-Search quality improvement beta.
+Privacy and installation readiness beta.
 
-This release reworks the way search links are generated. The first beta worked functionally, but some of the results were too broad, especially Google results.
+- Search terms now derive from the current viewer's visible name and facts, not raw individual GEDCOM. Restricted and pending-deletion facts and hidden family records are skipped.
+- Only a visible military event or the visible value of an event can influence military source suggestions.
+- Search links remain user-initiated. The interface explains that opening a link sends the displayed terms to the external search provider.
+- Includes compatibility metadata in the tested installation ZIP.
 
-Changes in this release:
-
-- Replaces generic Google searches with more record-focused searches.
-- Uses exact name phrases, event-specific words and year ranges.
-- Uses shorter place terms so searches are less brittle.
-- Adds looser fallback Google searches when precise searches return poor results.
-- Improves Trove newspaper searches with phrase and date-range query terms.
-- Improves FamilySearch URLs with structured birth/death year and place fields where available.
-- Improves event-specific wording for death notices, obituaries, marriage, probate, cemetery and military records.
-
-This is still a beta release. It should be tested against a range of people and events before publishing a stable release.
+The module remains a beta. Test it using representative records and visitor/member privacy settings before any public release. No compatibility with webtrees 2.3 is claimed.
