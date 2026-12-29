@@ -7,4 +7,4 @@ Privacy and installation readiness beta.
 - Search links remain user-initiated. The interface explains that opening a link sends the displayed terms to the external search provider.
 - Includes compatibility metadata in the tested installation ZIP.
 
-The module remains a beta. Test it using representative records and visitor/member privacy settings before any public release. No compatibility with webtrees 2.3 is claimed.
+Synthetic browser regression testing passed against official webtrees 2.2.7 and 2.2.8 using guest and administrator access. Installation ZIP validation also passed. This remains a beta intended for volunteer testing; review external search terms before following links and report any unexpected behaviour. No compatibility with webtrees 2.3 is claimed.
