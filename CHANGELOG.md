@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0
+
+First regular release.
+
+- Retain the viewer-visible research-link and event filtering from beta.3.
+- Verify ordinary member and editor access as well as guest and administrator access, including confidential records and facts.
+- Provide a regular-release installation ZIP with compatibility metadata and a checksum in the release notes.
+
 ## 0.1.0-beta.3
 
 Privacy and installation readiness beta.

@@ -99,7 +99,7 @@ namespace {
         if (!$condition) { throw new RuntimeException($message); }
     }
     $module = require dirname(__DIR__) . '/module.php';
-    expect($module->customModuleVersion() === '0.1.0-beta.3', 'Unexpected module version');
+    expect($module->customModuleVersion() === '0.1.0', 'Unexpected module version');
     $name = new Fact('NAME', 'Éloise & Alice /O’Research/');
     $birth = new Fact('BIRT', '', '14 FEB 1880', 'Ballarat, Victoria, Australia');
     $hiddenName = new Fact('NAME', 'PrivateNameToken /RestrictedNameToken/', visible: false);

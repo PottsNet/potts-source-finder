@@ -25,7 +25,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
     use ModuleCustomTrait;
     use ModuleTabTrait;
 
-    private const VERSION = '0.1.0-beta.3';
+    private const VERSION = '0.1.0';
     private const LATEST_VERSION_URL = 'https://raw.githubusercontent.com/PottsNet/potts-source-finder/main/latest-version.txt';
 
     /** @var array<string> */
