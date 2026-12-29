@@ -18,13 +18,13 @@ It looks at the person, their key events, dates and places, then builds targeted
 
 This is an early beta. It focuses on useful research shortcuts rather than automated record searching.
 
-Version 0.1.0-beta.2 improves the quality of generated searches. It now uses more record-focused Google queries, source-specific searches, cleaner place handling, date ranges and looser fallback searches when exact searches are too narrow.
+Version 0.1.0-beta.3 preserves the beta.2 search improvements and adds viewer-visible fact and family filtering, safe encoded links and an explicit external-search disclosure. Regression tests exercise real webtrees 2.2.7 and 2.2.8 with synthetic guest and administrator data. This remains a testing release.
 
 Some websites do not support stable pre-filled search URLs. For those sites, the module opens the correct search page and shows suggested terms to copy.
 
 ## Installation
 
-1. Download the release ZIP.
+1. Download the verified `potts-source-finder-0.1.0-beta.3.zip` release asset when available (not GitHub’s automatic source archive).
 2. Extract it into your webtrees `modules_v4` folder.
 3. Enable **Potts Source Finder** in **Control panel > Modules**.
 4. Go to **Control panel > Modules > Tabs** and enable/order the tab if needed.
@@ -38,7 +38,7 @@ Search links are research aids only. They do not prove that a record exists. Alw
 
 ## Compatibility
 
-Designed for webtrees 2.2.x.
+Designed for webtrees 2.2.x with PHP 8.3 or later. Tested against official webtrees 2.2.7 and 2.2.8 distributions; no webtrees 2.3 compatibility claim. Custom Module Manager metadata is included, but installation through its catalogue requires a genuine regular release and upstream registration. This beta is manual opt-in.
 
 ## Support
 

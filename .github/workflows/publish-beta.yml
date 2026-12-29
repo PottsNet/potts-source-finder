@@ -1,0 +1,72 @@
+name: Publish verified Source Finder beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      tested_sha:
+        description: Full tested PR commit SHA (must be in main)
+        required: true
+        type: string
+      verify_run_id:
+        description: Successful installation-package verification run ID
+        required: true
+        type: string
+      privacy_run_id:
+        description: Successful real webtrees privacy regression run ID
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TESTED_SHA: ${{ inputs.tested_sha }}
+      VERIFY_RUN_ID: ${{ inputs.verify_run_id }}
+      PRIVACY_RUN_ID: ${{ inputs.privacy_run_id }}
+      VERSION: 0.1.0-beta.3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Verify both required test runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$TESTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$VERIFY_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$PRIVACY_RUN_ID" =~ ^[0-9]+$ ]]
+          git merge-base --is-ancestor "$TESTED_SHA" HEAD
+          git show "$TESTED_SHA:module.php" | grep -F "private const VERSION = '$VERSION';" >/dev/null
+          check_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" |
+              jq -e --arg sha "$TESTED_SHA" --arg repo "$GITHUB_REPOSITORY" --arg path "$2" '
+                .head_sha == $sha and .status == "completed" and .conclusion == "success"
+                and .path == $path and .event == "pull_request" and .head_repository.full_name == $repo'
+          }
+          check_run "$VERIFY_RUN_ID" ".github/workflows/verify.yml"
+          check_run "$PRIVACY_RUN_ID" ".github/workflows/browser-privacy.yml"
+          git show "$TESTED_SHA:RELEASE_NOTES.md" > "$RUNNER_TEMP/release-notes.md"
+      - uses: actions/download-artifact@v4
+        with:
+          name: source-finder-installation-package
+          path: verified
+          run-id: ${{ inputs.verify_run_id }}
+          github-token: ${{ github.token }}
+      - name: Publish verified ZIP as a prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd verified
+          archive="potts-source-finder-$VERSION.zip"
+          sha256sum -c "$archive.sha256"
+          unzip -tq "$archive"
+          test "$(unzip -p "$archive" potts_source_finder/latest-version.txt)" = "$VERSION"
+          git -C "$GITHUB_WORKSPACE" show "$TESTED_SHA:module.php" | cmp - <(unzip -p "$archive" potts_source_finder/module.php)
+          printf '\n**SHA-256:** `%s`\n' "$(sha256sum "$archive" | cut -d ' ' -f 1)" >> "$RUNNER_TEMP/release-notes.md"
+          gh release create "v$VERSION" "$archive" --target "$TESTED_SHA" --prerelease --latest=false --title "v$VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
