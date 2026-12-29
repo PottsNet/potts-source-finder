@@ -34,12 +34,12 @@ jobs:
           set -euo pipefail
           curl -fsSL --retry 3 "https://github.com/fisharebest/webtrees/releases/download/$WEBTREES_VERSION/webtrees-$WEBTREES_VERSION.zip" -o "$RUNNER_TEMP/webtrees.zip"
           unzip -q "$RUNNER_TEMP/webtrees.zip" -d "$RUNNER_TEMP/webtrees-release"
-          php -r 'require getenv("RUNNER_TEMP") . "/webtrees-release/webtrees/vendor/autoload.php"; $module = require "module.php"; if (!$module instanceof \Fisharebest\Webtrees\Module\ModuleCustomInterface || !$module instanceof \Fisharebest\Webtrees\Module\ModuleTabInterface || $module->customModuleVersion() !== "0.1.0-beta.3") { throw new \RuntimeException("Unexpected module class or version"); } echo "Loaded Source Finder against webtrees " . getenv("WEBTREES_VERSION") . PHP_EOL;'
+          php -r 'require getenv("RUNNER_TEMP") . "/webtrees-release/webtrees/vendor/autoload.php"; $module = require "module.php"; if (!$module instanceof \Fisharebest\Webtrees\Module\ModuleCustomInterface || !$module instanceof \Fisharebest\Webtrees\Module\ModuleTabInterface || $module->customModuleVersion() !== "0.1.0") { throw new \RuntimeException("Unexpected module class or version"); } echo "Loaded Source Finder against webtrees " . getenv("WEBTREES_VERSION") . PHP_EOL;'
       - name: Build and validate installation ZIP
         if: matrix.webtrees == '2.2.8'
         run: |
           set -euo pipefail
-          version=0.1.0-beta.3
+          version=0.1.0
           mkdir -p dist/potts_source_finder
           cp module.php composer.json LICENSE README.md CHANGELOG.md RELEASE_NOTES.md dist/potts_source_finder/
           printf '%s\n' "$version" > dist/potts_source_finder/latest-version.txt

@@ -1,10 +1,9 @@
-# Potts Source Finder 0.1.0-beta.3
+# Potts Source Finder 0.1.0
 
-Privacy and installation readiness beta.
+The first regular release of the event-aware genealogy research tab for webtrees 2.2.x.
 
-- Search terms now derive from the current viewer's visible name and facts, not raw individual GEDCOM. Restricted and pending-deletion facts and hidden family records are skipped.
-- Only a visible military event or the visible value of an event can influence military source suggestions.
-- Search links remain user-initiated. The interface explains that opening a link sends the displayed terms to the external search provider.
-- Includes compatibility metadata in the tested installation ZIP.
+- Builds research suggestions only from records, names and facts visible to the current viewer, with safe URL encoding and an external-search disclosure.
+- Covers guest, member, editor and administrator permissions, including confidential records and facts, in automated real-webtrees regression tests.
+- Includes the complete GPL licence and version/compatibility metadata in the installation ZIP.
 
-Synthetic browser regression testing passed against official webtrees 2.2.7 and 2.2.8 using guest and administrator access. Installation ZIP validation also passed. This remains a beta intended for volunteer testing; review external search terms before following links and report any unexpected behaviour. No compatibility with webtrees 2.3 is claimed.
+Install the release ZIP into `modules_v4`, enable the module and select the tab on an individual page. The module does not perform research automatically or establish that a record exists. Review terms before opening any external link. No compatibility with webtrees 2.3 is claimed.
