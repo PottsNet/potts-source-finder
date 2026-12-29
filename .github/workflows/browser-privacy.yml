@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - 'module.php'
+      - 'README.md'
+      - 'RELEASE_NOTES.md'
+      - '.github/workflows/publish-beta.yml'
+      - '.github/workflows/verify.yml'
       - 'tests/browser/**'
       - '.github/workflows/browser-privacy.yml'
   workflow_dispatch:
