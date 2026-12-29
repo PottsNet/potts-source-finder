@@ -1,6 +1,9 @@
 name: Publish verified Source Finder beta
 
 on:
+  push:
+    branches:
+      - 'release-beta/0.1.0-beta.3'
   workflow_dispatch:
     inputs:
       tested_sha:
@@ -25,9 +28,9 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      TESTED_SHA: ${{ inputs.tested_sha }}
-      VERIFY_RUN_ID: ${{ inputs.verify_run_id }}
-      PRIVACY_RUN_ID: ${{ inputs.privacy_run_id }}
+      TESTED_SHA: ${{ inputs.tested_sha || 'ed5da446b8acbf0ceb22ed699e234e164996587f' }}
+      VERIFY_RUN_ID: ${{ inputs.verify_run_id || '52436486610' }}
+      PRIVACY_RUN_ID: ${{ inputs.privacy_run_id || '52436486612' }}
       VERSION: 0.1.0-beta.3
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +59,7 @@ jobs:
         with:
           name: source-finder-installation-package
           path: verified
-          run-id: ${{ inputs.verify_run_id }}
+          run-id: ${{ inputs.verify_run_id || '52436486610' }}
           github-token: ${{ github.token }}
       - name: Publish verified ZIP as a prerelease
         shell: bash
