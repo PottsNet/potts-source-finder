@@ -62,8 +62,16 @@ jobs:
           if (!$module instanceof \Fisharebest\Webtrees\Module\ModuleCustomInterface) {
               throw new RuntimeException('Entry point did not return a webtrees custom module');
           }
-          echo 'Loaded module ', $module->customModuleVersion(), PHP_EOL;
+          $expected = (new ReflectionMethod(\Fisharebest\Webtrees\Module\ModuleTabInterface::class, 'supportedFacts'))->getReturnType()->getName();
+          $facts = $module->supportedFacts();
+          if (!$facts instanceof $expected || count($facts) !== 0) {
+              throw new RuntimeException('supportedFacts did not return the native empty collection');
+          }
+          echo 'Loaded module ', $module->customModuleVersion(), '; supportedFacts uses ', $expected, PHP_EOL;
           PHP
+      - name: Run synthetic privacy and search-link regressions
+        working-directory: module
+        run: php tests/source-finder-regression.php
       - name: Check imported core and dependency symbols
         if: ${{ !cancelled() }}
         working-directory: module
