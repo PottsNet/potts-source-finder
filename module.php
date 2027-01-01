@@ -19,7 +19,17 @@ use Fisharebest\Webtrees\Module\ModuleCustomTrait;
 use Fisharebest\Webtrees\Module\ModuleTabInterface;
 use Fisharebest\Webtrees\Module\ModuleTabTrait;
 use Fisharebest\Webtrees\Registry;
-use Illuminate\Support\Collection;
+// Match the collection return type declared by the installed webtrees interface.
+// Use a module-specific alias; do not alias or replace any core classes.
+$collectionType = method_exists(ModuleTabInterface::class, 'supportedFacts')
+    ? (new \ReflectionMethod(ModuleTabInterface::class, 'supportedFacts'))->getReturnType()
+    : null;
+$collectionClass = $collectionType instanceof \ReflectionNamedType
+    ? $collectionType->getName()
+    : \Illuminate\Support\Collection::class;
+if (!class_exists('PottsSourceFinderFactsCollection', false)) {
+    class_alias($collectionClass, 'PottsSourceFinderFactsCollection');
+}
 
 return new class extends AbstractModule implements ModuleCustomInterface, ModuleTabInterface {
     use ModuleCustomTrait;
@@ -105,9 +115,9 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
         return $individual->canShow() && $individual->canShowName();
     }
 
-    public function supportedFacts(): Collection
+    public function supportedFacts(): PottsSourceFinderFactsCollection
     {
-        return new Collection();
+        return new PottsSourceFinderFactsCollection();
     }
 
     public function getTabContent(Individual $individual): string
@@ -250,7 +260,7 @@ return new class extends AbstractModule implements ModuleCustomInterface, Module
      * @param array<int,array{tag:string,label:string,date:string,place:string,year:string,military:bool,sort:int}> $events
      * @param array<string,bool> $seen
      */
-    private function appendFacts(array &$events, array &$seen, Collection $facts): void
+    private function appendFacts(array &$events, array &$seen, iterable $facts): void
     {
         foreach ($facts as $fact) {
             if (!$fact instanceof Fact || !$fact->canShow() || $fact->isPendingDeletion()) {
